@@ -1,0 +1,46 @@
+import { Server } from "socket.io";
+
+const io = new Server(3002, {
+  cors: {
+    origin: "http://localhost:3000",
+  },
+});
+
+let users = [];
+
+const addUser = (userData, socketId) => {
+  const exists = users.find((user) => user.id === userData.id);
+
+  if (!exists) {
+    users.push({ ...userData, socketId });
+  }
+};
+
+const removeUser = (socketId) => {
+  users = users.filter((user) => user.socketId !== socketId);
+};
+const getUser = (userId) => {
+  return users.find((user) => user.id == userId);
+};
+
+io.on("connection", (socket) => {
+  console.log("User Connected:", socket.id);
+
+  socket.on("addUsers", (userData) => {
+    addUser(userData, socket.id);
+    io.emit("getUsers", users);
+  });
+
+  socket.on("disconnect", () => {
+    removeUser(socket.id);
+    io.emit("getUsers", users);
+    console.log("User Disconnected:", socket.id);
+  });
+  socket.on("sendMessage", (data) => {
+    const user = getUser(data.receiverId);
+
+    if (user) {
+      io.to(user.socketId).emit("getMessage", data);
+    }
+  });
+});
